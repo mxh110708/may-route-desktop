@@ -7,10 +7,10 @@ const directory = mkdtempSync(join(tmpdir(), "route-priority-restart-"));
 const output = process.env.MAY_PRIORITY_UI_RESULT || join(directory, "result.json");
 const results = [];
 try {
-  for (const phase of ["initial", "restore"]) {
-    const resultPath = join(directory, `${phase}.json`);
+  for (const [scenario, phase] of [["editor", "initial"], ["editor", "restore"], ["toggle", "initial"], ["toggle", "restore"]]) {
+    const resultPath = join(directory, `${scenario}-${phase}.json`);
     const child = spawnSync(require("electron"), [join(__dirname, "testPrioritySettings.cjs")], {
-      env: { ...process.env, MAY_PRIORITY_UI_DIRECTORY: directory, MAY_PRIORITY_UI_PHASE: phase, MAY_PRIORITY_UI_RESULT: resultPath },
+      env: { ...process.env, MAY_PRIORITY_UI_DIRECTORY: directory, MAY_PRIORITY_UI_PHASE: phase, MAY_PRIORITY_UI_CASE: scenario, MAY_PRIORITY_UI_RESULT: resultPath },
       timeout: 60000, windowsHide: true, stdio: "pipe",
     });
     if (child.error) throw child.error;

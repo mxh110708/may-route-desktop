@@ -1,6 +1,6 @@
 // Hidden, isolated renderer test of the real editor. Never connects to a daemon,
 // touches installed application data, shows a window, or moves the desktop cursor.
-const { app, BrowserWindow } = require("electron");
+const { app, BrowserWindow, ipcMain } = require("electron");
 const { mkdtempSync, writeFileSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join, resolve } = require("node:path");
@@ -8,6 +8,7 @@ const { createRequire } = require("node:module");
 const { build } = createRequire(require.resolve("vite"))("esbuild");
 const directory = process.env.MAY_PRIORITY_UI_DIRECTORY || mkdtempSync(join(tmpdir(), "route-priority-editor-"));
 const restoring = process.env.MAY_PRIORITY_UI_PHASE === "restore";
+const toggling = process.env.MAY_PRIORITY_UI_CASE === "toggle";
 app.setPath("userData", join(directory, "user-data"));
 app.disableHardwareAcceleration();
 // Never use console output in Electron fixtures: a closed parent pipe must not
@@ -18,12 +19,26 @@ app.whenReady().then(async () => {
   const dashboard = resolve(__dirname, "../dashboard");
   const preferencesPath = join(directory, "preferences.cjs");
   await build({
-    stdin: { contents: 'export * from "./src/main/preferences"; export { settingsDatabase, preferenceSnapshot, removePreference } from "./src/main/database";', resolveDir: resolve(__dirname, ".."), loader: "ts" },
+    stdin: { contents: 'export * from "./src/main/preferences"; export { settingsDatabase, preferenceSnapshot, removePreference } from "./src/main/database"; export { prioritySettingsSnapshot, savePrioritySettings } from "./src/main/prioritySettings";', resolveDir: resolve(__dirname, ".."), loader: "ts" },
     bundle: true, platform: "node", format: "cjs", packages: "external", outfile: preferencesPath,
     alias: { "@dashboard": join(dashboard, "src") }, logLevel: "silent",
   });
   const preferences = require(preferencesPath);
   preferences.registerPreferences();
+  const settingsPath = join(directory, "priority-failover.json");
+  let initialPriority = null;
+  if (toggling) {
+    if (!restoring) {
+      const original = await preferences.prioritySettingsSnapshot(settingsPath);
+      await preferences.savePrioritySettings(settingsPath, { ...original.settings, group: "West", order: ["w2", "w1"] }, original.revision);
+    }
+    initialPriority = await preferences.prioritySettingsSnapshot(settingsPath);
+    ipcMain.handle("fixture:priority-snapshot", () => preferences.prioritySettingsSnapshot(settingsPath));
+    ipcMain.handle("fixture:priority-save", async (_event, value, revision) => {
+      await preferences.savePrioritySettings(settingsPath, value, revision);
+      return preferences.prioritySettingsSnapshot(settingsPath);
+    });
+  }
   const preloadPath = join(directory, "preload.cjs");
   writeFileSync(preloadPath, `
     const { contextBridge, ipcRenderer } = require("electron");
@@ -32,6 +47,12 @@ app.whenReady().then(async () => {
       initial: ipcRenderer.sendSync("preferences:snapshot"),
       set: (name, value) => ipcRenderer.invoke("preferences:call", "set", name, value),
       onChanged: listener => ipcRenderer.on("preferences:changed", (_event, name, value) => listener(name, value)),
+    });
+    contextBridge.exposeInMainWorld("fixturePriority", {
+      toggling: ${JSON.stringify(toggling)},
+      initial: ${JSON.stringify(initialPriority)},
+      snapshot: () => ipcRenderer.invoke("fixture:priority-snapshot"),
+      save: (value, revision) => ipcRenderer.invoke("fixture:priority-save", value, revision),
     });
   `);
   await build({
@@ -42,7 +63,8 @@ app.whenReady().then(async () => {
   writeFileSync(join(directory, "index.html"), '<!doctype html><meta charset="utf-8"><div id="root"></div><script src="renderer.js"></script>');
   window = new BrowserWindow({ show: false, webPreferences: { preload: preloadPath, backgroundThrottling: false, contextIsolation: true, nodeIntegration: false } });
   await window.loadFile(join(directory, "index.html"));
-  const result = await window.webContents.executeJavaScript(restoring ? "window.verifyPriorityRestart()" : "window.runPriorityFixture()");
+  const result = await window.webContents.executeJavaScript(toggling ? "window.runPriorityToggleFixture()" : restoring ? "window.verifyPriorityRestart()" : "window.runPriorityFixture()");
+  if (!toggling) {
   await window.loadFile(join(directory, "index.html"));
   const restored = await window.webContents.executeJavaScript('window.fixturePreferences.initial["priority-editor-groups"]');
   if (restored?.fixture !== "West" || restored?.other !== "Europe") throw new Error("editor selections did not survive a fresh renderer and desktop preference snapshot");
@@ -61,6 +83,7 @@ app.whenReady().then(async () => {
     store.prepare("DELETE FROM profiles").run();
     preferences.saveRendererPreference(key, remembered);
     result.checks.push("real SQLite sole-profile replacement recovers agreed orphaned choice", "ambiguous history is not guessed");
+  }
   }
   writeFileSync(resultPath, JSON.stringify({ passed: true, ...result }, null, 2));
   window.destroy(); app.exit(0);
@@ -105,11 +128,18 @@ let state = { settings, revision: "1", profileId: "fixture", path: "fixture.json
   activeGroups: [{ group: "West", selected: "w1", preferred: "w1", monitoredSelected: true }],
   groups: [{ tag: "West", nodes: ["w1", "w2"] }, { tag: "Europe", nodes: ["e1", "e2"] }] };
 if (window.fixturePreferences.restoring) state.settings = { ...settings, group: "Europe", order: [], groupOrders: { West: ["w2", "w1"] } };
+if (window.fixturePriority.toggling) state = { ...state, ...window.fixturePriority.initial, active: window.fixturePriority.initial.settings.enabled,
+  activeGroups: window.fixturePriority.initial.settings.enabled ? state.activeGroups : [] };
 let saves = [], reloads = 0, listeners = new Set();
+let rejectSave = false;
 const host = { profiles: { priorityState: async () => structuredClone(state),
-  prioritySave: async (next, revision) => {
-    if (revision !== state.revision) throw new Error("stale save");
-    saves.push(structuredClone(next)); state = { ...state, settings: structuredClone(next), revision: String(Number(revision) + 1) };
+  prioritySave: async (next, revision, profileId) => {
+    if (revision !== state.revision || profileId !== state.profileId) throw new Error("stale save");
+    if (rejectSave) throw new Error("fixture write failure");
+    const stored = window.fixturePriority.toggling ? await window.fixturePriority.save(next, revision) : { settings: structuredClone(next), revision: String(Number(revision) + 1) };
+    saves.push(structuredClone(next)); state = { ...state, ...stored };
+    if (window.fixturePriority.toggling) state = { ...state, active: next.enabled && state.running,
+      activeGroups: next.enabled && state.running ? [{ group: "West", selected: "w1", preferred: "w1", monitoredSelected: true }] : [] };
     return structuredClone(state);
   }, priorityApply: async () => { reloads++; },
   onChanged: listener => { listeners.add(listener); return () => listeners.delete(listener); } } };
@@ -138,6 +168,54 @@ async function editLimit(value) {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, value);
   input.dispatchEvent(new Event("input", { bubbles: true })); await delay();
 }
+window.runPriorityToggleFixture = async () => {
+  const toggle = () => document.querySelector('[role="switch"][aria-label="启用自动故障切换"]');
+  const checked = () => toggle()?.getAttribute("aria-checked");
+  await wait(() => toggle() && order() === "w2,w1", "toggle editor loaded");
+  if (window.fixturePreferences.restoring) {
+    check(checked() === "false" && !state.settings.enabled, "separate application reads saved disabled state");
+    for (const running of [false, true, false, true]) {
+      state = { ...state, running, active: false, activeGroups: [] };
+      for (const listener of listeners) listener(); await delay();
+      check(checked() === "false", "proxy stop/start cannot re-enable failover");
+    }
+    root.unmount(); root = createRoot(document.getElementById("root")); root.render(panel());
+    await wait(() => checked() === "false", "disabled state survives reopening the panel");
+    check(saves.length === 0 && reloads === 0, "startup and proxy transitions do not save or reload");
+    root.unmount();
+    return { saves: 0, reloads, checks: ["separate Electron process loads real disabled policy from disk", "proxy stop/start retains disabled state", "reopen retains disabled state", "restoring does not write or reload"] };
+  }
+  check(checked() === "true", "initial enabled policy");
+  rejectSave = true; toggle().click();
+  await wait(() => document.body.textContent.includes("fixture write failure") && !toggle().disabled, "rejected switch save");
+  check(checked() === "true" && (await window.fixturePriority.snapshot()).settings.enabled && saves.length === 0, "failed save cannot show a false disabled state");
+  rejectSave = false;
+  const detail = [...document.querySelectorAll("details")].find(item => item.querySelector("summary").textContent === "高延迟切换");
+  detail.querySelector("summary").click(); await editLimit("99");
+  check(button("保存配置").disabled, "invalid unsaved draft");
+  toggle().click(); toggle().click();
+  await wait(() => checked() === "false" && !toggle().disabled, "switch persists immediately without Save configuration");
+  const disabled = await window.fixturePriority.snapshot();
+  check(!disabled.settings.enabled && saves.length === 1 && !state.active, "one disable saves once and stops monitoring without reload");
+  check(Object.keys(disabled.settings.groupLatencyCeilings).length === 0 && disabled.settings.group === "West", "switch does not save invalid editor values or change saved group");
+  check(limitInput().value === "99" && document.body.textContent.includes("有未保存修改"), "invalid draft retained after switch save");
+  await editLimit("900");
+  toggle().click(); await wait(() => checked() === "true" && !toggle().disabled, "enable is also immediate");
+  check((await window.fixturePriority.snapshot()).settings.enabled && limitInput().value === "900", "enable persists and retains valid unsaved draft");
+  check(Object.keys(saves[1].groupLatencyCeilings).length === 0, "valid draft is not saved implicitly either");
+  toggle().click(); await wait(() => checked() === "false" && !toggle().disabled, "leave policy disabled for restart");
+  const original = structuredClone(state);
+  state = { ...state, profileId: "new-import", revision: "different-profile", groups: [{ tag: "Pacific", nodes: ["p1"] }] };
+  for (const listener of listeners) listener();
+  await wait(() => document.body.textContent.includes("配置文件或当前配置已在其他位置变化") && toggle().disabled, "profile conflict disables stale toggle");
+  toggle().click(); check(saves.length === 3, "stale editor cannot save to replacement profile");
+  state = original;
+  button("放弃未保存修改并刷新").click(); await wait(() => !toggle().disabled && checked() === "false", "refresh saved disabled policy");
+  check(limitInput().value === "", "explicit refresh discards the unsaved limit");
+  check(reloads === 0 && !(await window.fixturePriority.snapshot()).settings.enabled, "disabled disk policy retained without reload");
+  await Promise.all(preferenceWrites); root.unmount();
+  return { saves: saves.length, reloads, checks: ["failed write keeps acknowledged switch", "disable saves immediately without Save configuration", "double click saves once", "invalid and valid drafts retained without implicit save", "enable saves immediately", "stale profile rejected", "monitor state stops without core reload", "real policy left disabled for next process"] };
+};
 window.verifyPriorityRestart = async () => {
   await wait(() => order() === "w2,w1", "fresh application restores West instead of saved Europe");
   check(state.settings.group === "Europe", "policy remains Europe after restart");

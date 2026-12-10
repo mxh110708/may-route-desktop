@@ -30,6 +30,8 @@ Campus-licensed databases may require DIRECT plus an actual campus-authorized ne
 
 The status panel displays actual monitored entry groups. The editor dropdown only selects which group's settings you view or edit, and remembers that choice. Order and latency limits are saved per group; viewing another group does not reset them.
 
+The automatic failover switch saves and applies immediately, without a separate Save action. It shows the new state only after a successful save; disabling it survives application restarts and proxy stop/start. Failed saves keep the acknowledged state and display an error. Order, latency and advanced parameter drafts still require Save; toggling monitoring neither saves nor discards those drafts.
+
 Real user connection chains, including explicit detours, activate monitoring. One used group gets one monitor; multiple used groups are monitored independently. About one minute of activity grace prevents repeated stop/start. Internal probes do not activate idle groups, and direct concrete-node use is not inferred to traverse a selector merely because it is a member.
 
 Three HTTPS targets are checked; two must succeed. Response-phase and complete-request timing remain separate from ICMP RTT. Regional limits, confirmed high latency and a bounded repeated-anomaly window filter jitter. Backups need their own fresh verification and a 20% margin below limits. If none qualifies, keep the current selection; never silently switch to DIRECT.
