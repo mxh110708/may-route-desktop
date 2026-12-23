@@ -25,7 +25,7 @@ function workerEndpoint(): string {
   if (process.platform === "win32") {
     return `\\\\.\\pipe\\may-route-worker.${randomUUID()}`;
   }
-  return join(tmpdir(), `sing-box-worker.${randomUUID().slice(0, 8)}.sock`);
+  return join(tmpdir(), `may-route-worker.${randomUUID().slice(0, 8)}.sock`);
 }
 
 interface WorkerProcess {
@@ -109,7 +109,7 @@ function spawnWorker(): Promise<WorkerProcess> {
         exitError,
         applicationTransport: createGrpcTransport({
           ...rpcMessageLimits,
-          baseUrl: "http://sing-box-worker",
+          baseUrl: "http://may-route-worker",
           interceptors: [localeInterceptor],
           nodeOptions: {
             createConnection: () => net.connect({ path: endpoint }),
@@ -120,7 +120,7 @@ function spawnWorker(): Promise<WorkerProcess> {
             ? null
             : createGrpcTransport({
                 ...rpcMessageLimits,
-                baseUrl: "http://sing-box",
+                baseUrl: "http://may-route",
                 interceptors: [localeInterceptor],
                 nodeOptions: {
                   createConnection: () => net.connect({ path: daemonRelayEndpoint }),

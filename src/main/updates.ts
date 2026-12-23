@@ -1,8 +1,7 @@
-import { execFile } from "node:child_process";
 import { join } from "node:path";
 
 import { app, BrowserWindow, ipcMain, session } from "electron";
-import { compare, gt, prerelease, valid } from "semver";
+import { compare, gt } from "semver";
 
 import { InstallUpdateResult } from "../shared/gen/experimental/boxdd/desktop_service_pb";
 import { UPDATES_CALL, UPDATES_STATE_CHANGED } from "../shared/ipc";
@@ -11,7 +10,6 @@ import type {
   ProfilesResult,
   UpdateInstallResult,
   UpdatesState,
-  UpdateTrack,
 } from "../shared/ipc";
 import { applicationCacheDirectory } from "./appCache";
 import { parseBooleanPreference, Preference } from "./database";
@@ -22,25 +20,15 @@ import { UpdateInstallation } from "./updateInstallation";
 import {
   isChannelVersion,
   isTrustedDownloadURL,
-  releasesURL,
+  RELEASES_URL,
   selectWindowsAsset,
   updatesSupported,
   type UpdateAsset,
 } from "./updateSource";
 import { userAgent } from "./userAgent";
 
-const RELEASES_URL = releasesURL(__CUSTOM_BUILD__);
-const RELEASES_PER_PAGE = 100;
 const RELEASES_REQUEST_TIMEOUT_MILLISECONDS = 30_000;
-const EXIT_CODE_CANCELLED = 1223;
-const EXIT_CODE_LAUNCH_FAILED = 1224;
-
-const UPDATES_SUPPORTED = updatesSupported(
-  __CUSTOM_BUILD__,
-  process.platform,
-  process.arch,
-);
-const APP_IS_PRERELEASE = prerelease(__APP_VERSION__) !== null;
+const UPDATES_SUPPORTED = updatesSupported(process.platform, process.arch);
 
 function parseString(value: unknown): string {
   if (typeof value !== "string") {
@@ -49,18 +37,6 @@ function parseString(value: unknown): string {
   return value;
 }
 
-function parseUpdateTrack(value: unknown): UpdateTrack {
-  if (value !== "stable" && value !== "beta") {
-    throw new Error("invalid update track preference");
-  }
-  return value;
-}
-
-const updateTrackPreference = new Preference<UpdateTrack>(
-  "update_track",
-  APP_IS_PRERELEASE ? "beta" : "stable",
-  parseUpdateTrack,
-);
 const checkUpdateEnabledPreference = new Preference(
   "check_update_enabled",
   false,
@@ -77,19 +53,11 @@ const lastShownUpdateVersionPreference = new Preference(
   "",
   parseString,
 );
-const githubTokenPreference = new Preference("github_token", "", parseString);
 const updateProxyPreference = new Preference("update_proxy", "", normalizeUpdateProxyAddress);
 const updateConnection = new UpdateConnection(() =>
   session.fromPartition("may-route-updates", { cache: false }),
 );
 const installation = new UpdateInstallation();
-
-function currentTrack(): UpdateTrack {
-  if (__CUSTOM_BUILD__) {
-    return "beta";
-  }
-  return updateTrackPreference.get();
-}
 
 const runtime = {
   info: null as AppUpdateInfo | null,
@@ -103,9 +71,6 @@ const runtime = {
 function updatesState(): UpdatesState {
   return {
     supported: UPDATES_SUPPORTED,
-    githubTokenSupported: !__CUSTOM_BUILD__,
-    trackSelectable: !__CUSTOM_BUILD__,
-    track: currentTrack(),
     checkUpdateEnabled: checkUpdateEnabledPreference.get(),
     proxyAddress: updateProxyPreference.get(),
     prompted: updateCheckPromptedPreference.get(),
@@ -127,12 +92,8 @@ function broadcastState(): void {
   }
 }
 
-function shouldIncludeVersion(version: string, track: UpdateTrack): boolean {
-  const normalizedVersion = valid(version);
-  if (normalizedVersion === null || !isChannelVersion(__CUSTOM_BUILD__, normalizedVersion)) {
-    return false;
-  }
-  return gt(normalizedVersion, __APP_VERSION__) || (track === "stable" && APP_IS_PRERELEASE);
+function shouldIncludeVersion(version: string): boolean {
+  return isChannelVersion(version) && gt(version, __APP_VERSION__);
 }
 
 function setUpdateInfo(info: AppUpdateInfo | null): void {
@@ -164,7 +125,7 @@ function parseCachedUpdateInfo(cached: string): AppUpdateInfo | null {
     typeof candidate.releaseNotes !== "string" ||
     typeof candidate.isPrerelease !== "boolean" ||
     typeof candidate.fileSize !== "number" ||
-    !isTrustedDownloadURL(__CUSTOM_BUILD__, candidate.downloadURL)
+    !isTrustedDownloadURL(candidate.versionName, candidate.downloadURL)
   ) {
     return null;
   }
@@ -184,12 +145,7 @@ function loadCachedUpdate(): boolean {
     return false;
   }
   const info = parseCachedUpdateInfo(cached);
-  const track = currentTrack();
-  if (
-    info === null ||
-    (track === "stable" && info.isPrerelease) ||
-    !shouldIncludeVersion(info.versionName, track)
-  ) {
+  if (info === null || !shouldIncludeVersion(info.versionName)) {
     setUpdateInfo(null);
     return false;
   }
@@ -208,43 +164,19 @@ interface GitHubRelease {
   assets: GitHubAsset[];
 }
 
-async function fetchReleases(
-  track: UpdateTrack,
-  githubToken: string,
-  fetchUpdate: UpdateFetch,
-): Promise<GitHubRelease[]> {
-  const releases: GitHubRelease[] = [];
+async function fetchReleases(fetchUpdate: UpdateFetch): Promise<GitHubRelease[]> {
   const headers = new Headers({
     "Accept": "application/vnd.github+json",
     "User-Agent": userAgent(),
   });
-  const token = __CUSTOM_BUILD__ ? "" : githubToken.trim();
-  if (token !== "") {
-    headers.set("Authorization", `token ${token}`);
+  const response = await fetchUpdate(RELEASES_URL + "?per_page=100&page=1", {
+    headers,
+    signal: AbortSignal.timeout(RELEASES_REQUEST_TIMEOUT_MILLISECONDS),
+  });
+  if (!response.ok) {
+    throw new Error("fetch releases: HTTP " + response.status);
   }
-  let page = 1;
-  for (;;) {
-    const response = await fetchUpdate(
-      `${RELEASES_URL}?per_page=${RELEASES_PER_PAGE}&page=${page}`,
-      {
-        headers,
-        signal: AbortSignal.timeout(RELEASES_REQUEST_TIMEOUT_MILLISECONDS),
-      },
-    );
-    if (!response.ok) {
-      throw new Error(`fetch releases: HTTP ${response.status}`);
-    }
-    const pageReleases = (await response.json()) as GitHubRelease[];
-    releases.push(...pageReleases);
-    if (track !== "stable" || pageReleases.length < RELEASES_PER_PAGE) {
-      return releases;
-    }
-    page += 1;
-  }
-}
-
-function findWindowsAsset(version: string, assets: GitHubAsset[]): GitHubAsset | null {
-  return selectWindowsAsset(__CUSTOM_BUILD__, process.arch, version, assets);
+  return (await response.json()) as GitHubRelease[];
 }
 
 async function checkForUpdate(): Promise<AppUpdateInfo | null> {
@@ -258,13 +190,7 @@ async function checkForUpdate(): Promise<AppUpdateInfo | null> {
   runtime.checking = true;
   broadcastState();
   try {
-    const track = currentTrack();
-    const releases = await updateConnection.run(updateProxyPreference.get(), (fetchUpdate) =>
-      fetchReleases(track, githubTokenPreference.get(), fetchUpdate),
-    );
-    if (currentTrack() !== track) {
-      return runtime.info;
-    }
+    const releases = await updateConnection.run(updateProxyPreference.get(), fetchReleases);
     let best: AppUpdateInfo | null = null;
     for (const release of releases) {
       if (release.draft) {
@@ -273,14 +199,11 @@ async function checkForUpdate(): Promise<AppUpdateInfo | null> {
       const version = release.tag_name.startsWith("v")
         ? release.tag_name.slice(1)
         : release.tag_name;
-      if (!shouldIncludeVersion(version, track)) {
+      if (!shouldIncludeVersion(version)) {
         continue;
       }
-      const asset = findWindowsAsset(version, release.assets);
+      const asset = selectWindowsAsset(process.arch, version, release.assets);
       if (asset === null) {
-        continue;
-      }
-      if (track === "stable" && release.prerelease) {
         continue;
       }
       if (best !== null && compare(version, best.versionName) <= 0) {
@@ -312,7 +235,7 @@ function reportDownloadProgress(progress: number): void {
 }
 
 async function downloadUpdate(info: AppUpdateInfo, signal: AbortSignal): Promise<string> {
-  if (!isTrustedDownloadURL(__CUSTOM_BUILD__, info.downloadURL)) {
+  if (!isTrustedDownloadURL(info.versionName, info.downloadURL)) {
     throw new Error("untrusted update download URL");
   }
   const proxy = updateProxyPreference.get();
@@ -331,44 +254,6 @@ async function downloadUpdate(info: AppUpdateInfo, signal: AbortSignal): Promise
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(`Update download (${proxy === "" ? "direct connection" : `proxy ${proxy}`}): ${reason}`);
   }
-}
-
-function launchUpdateInstallerElevated(installerPath: string): Promise<boolean> {
-  const quotedInstallerPath = `'${installerPath.replaceAll("'", "''")}'`;
-  const script = [
-    "$ErrorActionPreference = 'Stop'",
-    "try {",
-    `Start-Process -FilePath ${quotedInstallerPath} -ArgumentList '--updated','--force-run' -Verb RunAs`,
-    "exit 0",
-    "} catch {",
-    "if ($_.Exception.InnerException -is [System.ComponentModel.Win32Exception] -and $_.Exception.InnerException.NativeErrorCode -eq 1223) {",
-    `exit ${EXIT_CODE_CANCELLED}`,
-    "}",
-    `exit ${EXIT_CODE_LAUNCH_FAILED}`,
-    "}",
-  ].join("\n");
-  return new Promise((resolve, reject) => {
-    execFile(
-      "powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-Command", script],
-      { windowsHide: true },
-      (error) => {
-        if (error === null) {
-          resolve(true);
-          return;
-        }
-        if (typeof error.code !== "number") {
-          reject(error);
-          return;
-        }
-        if (error.code === EXIT_CODE_CANCELLED) {
-          resolve(false);
-          return;
-        }
-        reject(new Error(`failed to launch the elevated update installer (${error.code})`));
-      },
-    );
-  });
 }
 
 function resetInstallationState(): void {
@@ -412,53 +297,16 @@ async function downloadAndInstall(): Promise<UpdateInstallResult> {
       switch (response.result) {
         case InstallUpdateResult.STARTED:
           app.quit();
-          return "started";
+          return "started" as const;
         case InstallUpdateResult.SIGNER_MISMATCH:
-          if (__CUSTOM_BUILD__) {
-            throw new Error("custom update signer does not match the installed application");
-          }
-          resetInstallationState();
-          return "signer-mismatch";
+          throw new Error("May Route update signer does not match the installed application");
         case InstallUpdateResult.NOT_NEWER:
-          if (__CUSTOM_BUILD__) {
-            throw new Error("custom update installer is not newer than the installed application");
-          }
-          resetInstallationState();
-          return "not-newer";
+          throw new Error("May Route installer is not newer than the installed application");
         default:
           throw new Error("daemon returned an invalid update installation result");
       }
     });
     if (result === "cancelled") resetInstallationState();
-    return result;
-  } catch (error) {
-    resetInstallationState();
-    throw error;
-  }
-}
-
-async function installWithElevation(): Promise<boolean> {
-  if (__CUSTOM_BUILD__) {
-    throw new Error("unsafe update installation fallback is disabled for custom builds");
-  }
-  const info = prepareInstallation();
-  try {
-    const result = await installation.run((signal) => downloadUpdate(info, signal), async (installerPath) => {
-      runtime.downloading = false;
-      runtime.installing = true;
-      broadcastState();
-      const launched = await launchUpdateInstallerElevated(installerPath);
-      if (!launched) {
-        resetInstallationState();
-        return false;
-      }
-      app.quit();
-      return true;
-    });
-    if (result === "cancelled") {
-      resetInstallationState();
-      return false;
-    }
     return result;
   } catch (error) {
     resetInstallationState();
@@ -473,21 +321,6 @@ const handlers: Record<string, (...callArguments: never[]) => Promise<unknown>> 
 
   async check(): Promise<AppUpdateInfo | null> {
     return checkForUpdate();
-  },
-
-  async getGitHubToken(): Promise<string> {
-    if (__CUSTOM_BUILD__) {
-      return "";
-    }
-    return githubTokenPreference.get();
-  },
-
-  async setGitHubToken(value: string): Promise<void> {
-    if (__CUSTOM_BUILD__) {
-      throw new Error("GitHub tokens are not used by the public custom update channel");
-    }
-    const token = parseString(value).trim();
-    githubTokenPreference.set(token === "" ? null : token);
   },
 
   async setProxyAddress(value: string): Promise<string> {
@@ -507,18 +340,6 @@ const handlers: Record<string, (...callArguments: never[]) => Promise<unknown>> 
     runtime.cancelling = true;
     broadcastState();
     return installation.cancel();
-  },
-
-  installWithElevation,
-
-  async setTrack(track: UpdateTrack): Promise<void> {
-    const parsed = parseUpdateTrack(track);
-    updateTrackPreference.set(parsed);
-    if (runtime.info !== null && parsed === "stable" && runtime.info.isPrerelease) {
-      setUpdateInfo(null);
-    } else {
-      broadcastState();
-    }
   },
 
   async setCheckUpdateEnabled(value: boolean): Promise<void> {

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.may.route</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>May Route</name>
+  <summary>May Route desktop client</summary>
+  <description>
+    <p>May Route desktop client for Linux</p>
+  </description>
+  <keywords>
+    <keyword>network</keyword>
+  </keywords>
+  <launchable type="desktop-id">may-route.desktop</launchable>
+  <developer id="io.may">
+    <name>mxh110708</name>
+  </developer>
+  <url type="homepage">https://github.com/mxh110708/may-route-desktop</url>
+  <url type="bugtracker">https://github.com/mxh110708/may-route-desktop/issues</url>
+  <url type="vcs-browser">https://github.com/mxh110708/may-route-desktop</url>
+  <provides>
+    <binary>may-route</binary>
+  </provides>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+</component>

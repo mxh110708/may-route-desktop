@@ -103,7 +103,7 @@ export function captureRuntimeCrash(kind: string, error: unknown): RuntimeCrashC
     try {
       return {
         reportPath: writeRuntimeCrash(
-          join(tmpdir(), "sing-box-crash_reports"),
+          join(tmpdir(), "may-route-crash_reports"),
           now,
           kind,
           metadata,

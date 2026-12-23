@@ -276,13 +276,9 @@ const bridge: DesktopBridge = {
   updates: {
     state: () => callResult(UPDATES_CALL, "state"),
     check: () => callResult(UPDATES_CALL, "check"),
-    getGitHubToken: () => callResult(UPDATES_CALL, "getGitHubToken"),
-    setGitHubToken: (value) => callResult(UPDATES_CALL, "setGitHubToken", value),
     setProxyAddress: (value) => callResult(UPDATES_CALL, "setProxyAddress", value),
     downloadAndInstall: () => callResult(UPDATES_CALL, "downloadAndInstall"),
     cancelDownload: () => callResult(UPDATES_CALL, "cancelDownload"),
-    installWithElevation: () => callResult(UPDATES_CALL, "installWithElevation"),
-    setTrack: (track) => callResult(UPDATES_CALL, "setTrack", track),
     setCheckUpdateEnabled: (value) =>
       callResult(UPDATES_CALL, "setCheckUpdateEnabled", value),
     setPrompted: () => callResult(UPDATES_CALL, "setPrompted"),

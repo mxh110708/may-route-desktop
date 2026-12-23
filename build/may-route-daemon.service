@@ -1,0 +1,16 @@
+[Unit]
+Description=May Route Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+StateDirectory=may-route-daemon
+StateDirectoryMode=0700
+UMask=0077
+ExecStart="/opt/May Route/resources/daemon/may-route-daemon" run --working-directory /var/lib/may-route-daemon --socket /run/may-route.socket
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

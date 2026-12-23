@@ -1414,7 +1414,7 @@ const handlers: Record<
       : undefined;
     const result = await dialog.showOpenDialog({
       defaultPath,
-      filters: [{ name: "sing-box profile", extensions: ["json", "bpf"] }],
+      filters: [{ name: "May Route profile", extensions: ["json", "bpf"] }],
       properties: ["openFile"],
     });
     if (result.canceled || result.filePaths.length === 0) {
@@ -1452,7 +1452,7 @@ const handlers: Record<
     const profile = findProfile(id);
     const result = await dialog.showSaveDialog({
       defaultPath: `${profile.name}.bpf`,
-      filters: [{ name: "sing-box profile", extensions: ["bpf"] }],
+      filters: [{ name: "May Route profile", extensions: ["bpf"] }],
     });
     if (result.canceled || !result.filePath) {
       return false;

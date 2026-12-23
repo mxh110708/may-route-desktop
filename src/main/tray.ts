@@ -1,3 +1,4 @@
+import { APPLICATION_LABEL } from "./product";
 import { Menu, Tray, app, dialog, nativeImage, nativeTheme, screen, shell } from "electron";
 import type { MenuItemConstructorOptions, NativeImage, Rectangle } from "electron";
 
@@ -18,7 +19,6 @@ import { buildWindowsTrayMenu } from "./windowsTrayMenu";
 import { trayMenuPlacement } from "./trayPlacement";
 
 const DOUBLE_ACTIVATE_INTERVAL_MILLISECONDS = 500;
-const APPLICATION_LABEL = __CUSTOM_BUILD__ ? "May Route" : "sing-box";
 
 let tray: Tray | null = null;
 let x11Tray: X11Tray | null = null;

@@ -1,3 +1,4 @@
+import { APPLICATION_SLUG, DAEMON_NAME } from "./product";
 import { app } from "electron";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -16,20 +17,9 @@ export function configureApplicationPaths(developmentUserDataPath: string): Appl
   if (configuredPaths !== null) {
     return configuredPaths;
   }
-  const defaultUserDataPath = join(
-    app.getPath("appData"),
-    __CUSTOM_BUILD__ ? "may-route" : "sing-box",
-  );
+  const defaultUserDataPath = join(app.getPath("appData"), APPLICATION_SLUG);
   let paths: ApplicationPaths;
-  if (developmentUserDataPath !== "") {
-    paths = {
-      userData: developmentUserDataPath,
-      daemonData:
-        process.platform === "win32"
-          ? "C:\\ProgramData\\may-route-daemon"
-          : "/var/lib/sing-box-daemon",
-    };
-  } else if (process.platform === "win32" && app.isPackaged) {
+  if (developmentUserDataPath === "" && process.platform === "win32" && app.isPackaged) {
     const layout = readWindowsInstallationLayout(defaultUserDataPath);
     paths = {
       userData: layout.applicationDataDirectory,
@@ -37,11 +27,10 @@ export function configureApplicationPaths(developmentUserDataPath: string): Appl
     };
   } else {
     paths = {
-      userData: defaultUserDataPath,
-      daemonData:
-        process.platform === "win32"
-          ? "C:\\ProgramData\\may-route-daemon"
-          : "/var/lib/sing-box-daemon",
+      userData: developmentUserDataPath || defaultUserDataPath,
+      daemonData: process.platform === "win32"
+        ? join("C:\\ProgramData", DAEMON_NAME)
+        : join("/var/lib", DAEMON_NAME),
     };
   }
 

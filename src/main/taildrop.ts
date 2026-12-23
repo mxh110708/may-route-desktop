@@ -230,7 +230,7 @@ async function openOrShareDownload(
   onProgress: (transferred: number, size: number) => void,
 ): Promise<boolean> {
   const name = safeFileName(request.name);
-  const directory = await mkdtemp(join(tmpdir(), "sing-box-taildrop-"));
+  const directory = await mkdtemp(join(tmpdir(), "may-route-taildrop-"));
   const path = join(directory, name);
   try {
     await receiveFile(client, request.endpointTag, request.name, path, onProgress);

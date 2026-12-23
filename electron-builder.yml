@@ -1,4 +1,4 @@
-productName: sing-box
+productName: May Route
 copyright: nekohasekai
 publish: null
 afterPack: scripts/afterPack.cjs
@@ -18,7 +18,7 @@ toolsets:
   nsis: "1.2.1"
 directories:
   buildResources: build
-  output: release
+  output: release-custom-installer
 files:
   - out/**
   - "!**/*.map"
@@ -38,13 +38,9 @@ extraResources:
     to: licenses/NotoColorEmoji-OFL.txt
   - from: resources/icons/512x512.png
     to: icons/512x512.png
-fileAssociations:
-  - ext: bpf
-    name: sing-box profile
-    description: sing-box profile
-    mimeType: application/x-sing-box-profile
+fileAssociations: []
 win:
-  appId: io.nekohasekai.sfw
+  appId: io.may.route
   forceCodeSigning: true
   icon: resources/icon.ico
   signtoolOptions:
@@ -53,14 +49,13 @@ win:
   extraResources:
     - from: resources/tray.ico
       to: tray.ico
-    - from: bin/windows/${arch}/sing-box-daemon.exe
-      to: daemon/sing-box-daemon.exe
+    - from: bin/windows/${arch}/may-route-daemon.exe
+      to: daemon/may-route-daemon.exe
     - from: bin/windows/${arch}
       to: daemon
       filter:
         - libcronet.dll
         - WinDivert64.sys
-        - WinDivert32.sys
         - VBoxUSB.sys
         - VBoxUSB.inf
         - VBoxUSB.cat
@@ -75,7 +70,7 @@ win:
       to: native/windows_share.node
   target:
     - nsis
-  artifactName: SFW-${version}-${env.SFW_ARCHITECTURE}.${ext}
+  artifactName: May-Route-${version}-windows-x64.${ext}
 nsis:
   oneClick: false
   buildUniversalInstaller: false
@@ -88,35 +83,31 @@ nsis:
   allowToChangeInstallationDirectory: false
   deleteAppDataOnUninstall: false
   include: build/installer.nsh
-  artifactName: SFW-${version}-${env.SFW_ARCHITECTURE}.${ext}
+  artifactName: May-Route-${version}-windows-x64.${ext}
 linux:
-  appId: io.nekohasekai.sfl
+  appId: io.may.route
   syncDesktopName: true
-  executableName: sing-box
+  executableName: may-route
   icon: resources/icons
-  synopsis: The universal proxy platform
+  synopsis: May Route desktop client
   category: Network
-  maintainer: 世界 <i@sekai.icu>
-  vendor: SagerNet
-  protocols:
-    - name: sing-box
-      schemes:
-        - sing-box
+  maintainer: mxh110708 <mxh110708@users.noreply.github.com>
+  vendor: May Route
   extraResources:
     - from: resources/tray.png
       to: tray.png
     - from: resources/tray@2x.png
       to: tray@2x.png
-    - from: bin/sing-box-daemon
-      to: daemon/sing-box-daemon
+    - from: bin/may-route-daemon
+      to: daemon/may-route-daemon
   desktop:
     entry:
-      StartupWMClass: sing-box
+      StartupWMClass: may-route
   target:
     - deb
     - rpm
     - pacman
-  artifactName: SFL-${version}-${arch}.${ext}
+  artifactName: May-Route-linux-${version}-${arch}.${ext}
 deb:
   packageCategory: net
   afterInstall: build/linux-after-install.sh
@@ -126,9 +117,9 @@ deb:
     - --depends=pkexec
     - --deb-compression-level=9
     - --before-remove=build/linux-before-remove.sh
-    - build/sing-box-daemon.service=/usr/lib/systemd/system/sing-box-daemon.service
-    - build/io.nekohasekai.sfl.policy=/usr/share/polkit-1/actions/io.nekohasekai.sfl.policy
-    - build/io.nekohasekai.sfl.metainfo.xml=/usr/share/metainfo/io.nekohasekai.sfl.metainfo.xml
+    - build/may-route-daemon.service=/usr/lib/systemd/system/may-route-daemon.service
+    - build/io.may.route.policy=/usr/share/polkit-1/actions/io.may.route.policy
+    - build/io.may.route.metainfo.xml=/usr/share/metainfo/io.may.route.metainfo.xml
 rpm:
   packageCategory: Applications/Internet
   afterInstall: build/linux-after-install.sh
@@ -141,11 +132,11 @@ rpm:
     - --rpm-rpmbuild-define=use_source_date_epoch_as_buildtime 1
     - --rpm-rpmbuild-define=clamp_mtime_to_source_date_epoch 1
     - --before-remove=build/linux-before-remove.sh
-    - build/sing-box-daemon.service=/usr/lib/systemd/system/sing-box-daemon.service
-    - build/io.nekohasekai.sfl.policy=/usr/share/polkit-1/actions/io.nekohasekai.sfl.policy
-    - build/io.nekohasekai.sfl.metainfo.xml=/usr/share/metainfo/io.nekohasekai.sfl.metainfo.xml
+    - build/may-route-daemon.service=/usr/lib/systemd/system/may-route-daemon.service
+    - build/io.may.route.policy=/usr/share/polkit-1/actions/io.may.route.policy
+    - build/io.may.route.metainfo.xml=/usr/share/metainfo/io.may.route.metainfo.xml
 pacman:
-  artifactName: SFL-${version}-${arch}.pkg.tar.zst
+  artifactName: May-Route-linux-${version}-${arch}.pkg.tar.zst
   packageCategory: network
   afterInstall: build/linux-after-install-pacman.sh
   afterRemove: build/linux-after-remove-pacman.sh
@@ -166,9 +157,9 @@ pacman:
     - libappindicator-gtk3
     - polkit
   fpm:
-    - --description=Linux client for sing-box, The universal proxy platform
+    - --description=May Route desktop client for Linux
     - --before-remove=build/linux-before-remove-pacman.sh
     - --after-upgrade=build/linux-after-install-pacman.sh
-    - build/sing-box-daemon.service=/usr/lib/systemd/system/sing-box-daemon.service
-    - build/io.nekohasekai.sfl.policy=/usr/share/polkit-1/actions/io.nekohasekai.sfl.policy
-    - build/io.nekohasekai.sfl.metainfo.xml=/usr/share/metainfo/io.nekohasekai.sfl.metainfo.xml
+    - build/may-route-daemon.service=/usr/lib/systemd/system/may-route-daemon.service
+    - build/io.may.route.policy=/usr/share/polkit-1/actions/io.may.route.policy
+    - build/io.may.route.metainfo.xml=/usr/share/metainfo/io.may.route.metainfo.xml

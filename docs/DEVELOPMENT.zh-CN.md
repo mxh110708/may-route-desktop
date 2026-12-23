@@ -11,10 +11,10 @@
 | Core | 同级 `../sing-box` 的 May 核心源码；构建脚本核对选定版本。 |
 | Core 来源锁 | `core-source.json` 固定 May Core 仓库、标签和提交；正式构建与 CI 同时核对，不能只按官方基础版本取 Core。 |
 | 上游版本 | `version.json`，当前源码 1.14.8，Go 固定 `go1.26.11`。 |
-| May 修订 | `custom-version.json`，当前桌面修订 1，组合成 1.14.8-may.1；配套 Core 锁定 1.14.8-may.1。同一上游基础版本内递增，切换基础版本时从 1 开始。 |
+| May 修订 | `custom-version.json`，当前桌面修订 2，组合成 1.14.8-may.2；配套 Core 锁定 1.14.8-may.2。同一上游基础版本内递增，切换基础版本时从 1 开始。 |
 | JS 工具 | `package.json` 固定 Node 26.7.0、pnpm 11.19.0，使用仓库锁文件。 |
 
-不要把 May Monitor 的 Go 1.27.3 工具链要求套到 Route。上游模块路径、协议名和图标来源保持技术与许可证身份，不随品牌字符串批量替换。
+Route 单独固定 Go 工具链。上游模块路径、协议名和图标来源保持技术与许可证身份，不随品牌字符串批量替换。
 
 ## 开发与验证
 
@@ -44,7 +44,7 @@ pnpm build
 
 ## 打包与更新
 
-配套打包入口为 `pnpm package:custom:win`；正式本地签名流程见 `scripts/build-custom-release.ps1` 和[实现说明](../CUSTOM.md)。预先核对脚本参数、可移植工具链、核心来源和隔离输出目录；不要把开发包当作正式更新附件。
+配套打包入口为 `pnpm package:win`；正式本地签名流程见 `scripts/build-custom-release.ps1` 和[实现说明](../CUSTOM.md)。预先核对脚本参数、可移植工具链、核心来源和隔离输出目录；不要把开发包当作正式更新附件。
 
 签名证书和口令存于仓库外，CI 不接收签名秘密。正式更新检查固定 May 仓库、精确版本安装器和相同签名身份。发布物从构建机器上传，不经其他 VPS 中转签名材料或二进制。
 
@@ -59,3 +59,11 @@ pnpm build
 按需选择官方提交审查和适配。`scripts/sync-upstream.ps1` 会 fetch、rebase 并更新子模块指针，必须在干净且有恢复点的工作树中明确执行，遇冲突停止。它不是文档检查命令，也不意味着已授权改写远端历史。
 
 同步后重新核对功能差异、许可、版本、三个仓库的来源和实际支持平台。不能把上游增加的 Linux／核心协议支持直接写成 May Windows 产品已完成部署闭环。
+
+## May Route 产品身份
+
+桌面运行时在 src/main/product.ts 声明产品名、Windows AppUserModelID、守护进程名及更新仓库。安装器和 Core 由不同工具构建，跨仓库检查由 pnpm test:custom-isolation 执行。发布前须确认应用、守护进程和安装器的签名身份一致，且旧版可验证新安装器的更高版本。
+
+Windows 打包仅支持 x64，使用 electron-builder.yml 和 package:win。签名包装器向子进程传递 MAY_ROUTE_CERTIFICATE_FILE、MAY_ROUTE_CERTIFICATE_PASSWORD_FILE 和 MAY_ROUTE_ELECTRON_DIST。保留证书原有签名身份，私有文件不入库。Linux 脚本采用 May 独立服务、PolicyKit 动作、套接字和桌面入口，未纳入 Windows 版本的安装验收。
+
+单独使用 Dashboard 时，浏览器偏好固定在 may-route-dashboard 命名空间。桌面宿主的配置、故障切换设置和数据库仍使用原有 May 存储。标准导入链接、配置文件语法、协议字段、Go 模块名与许可证保留技术来源。

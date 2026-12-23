@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -25,9 +25,6 @@ export function readApplicationVersion(): string {
     throw new Error("version.json contains no application version");
   }
   const customVersionPath = path.join(repositoryRoot, "custom-version.json");
-  if (!existsSync(customVersionPath)) {
-    return versionMetadata.version;
-  }
   const customMetadata = JSON.parse(
     readFileSync(customVersionPath, "utf-8"),
   ) as CustomVersionMetadata;

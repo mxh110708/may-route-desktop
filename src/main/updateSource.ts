@@ -1,89 +1,39 @@
+import { valid } from "semver";
+import { DESKTOP_REPOSITORY } from "./product";
+
 export interface UpdateAsset {
   name: string;
   browser_download_url: string;
   size: number;
 }
 
-const OFFICIAL_RELEASES_URL = "https://api.github.com/repos/SagerNet/sing-box/releases";
-const CUSTOM_RELEASES_URL =
-  "https://api.github.com/repos/mxh110708/may-route-desktop/releases";
-const CUSTOM_DOWNLOAD_PATH_PREFIX =
-  "/mxh110708/may-route-desktop/releases/download/";
+export const RELEASES_URL = "https://api.github.com/repos/" + DESKTOP_REPOSITORY + "/releases";
 
-const OFFICIAL_WINDOWS_UPDATE_ARCHITECTURES: Partial<
-  Record<NodeJS.Architecture, string[]>
-> = {
-  arm64: ["arm64", "x64", "x86"],
-  ia32: ["x86"],
-  x64: ["x64"],
-};
-
-export function releasesURL(customBuild: boolean): string {
-  return customBuild ? CUSTOM_RELEASES_URL : OFFICIAL_RELEASES_URL;
+export function updatesSupported(platform: NodeJS.Platform, architecture: NodeJS.Architecture): boolean {
+  return platform === "win32" && architecture === "x64";
 }
 
-export function updatesSupported(
-  customBuild: boolean,
-  platform: NodeJS.Platform,
-  architecture: NodeJS.Architecture,
-): boolean {
-  if (platform !== "win32") {
-    return false;
-  }
-  if (customBuild) {
-    return architecture === "x64";
-  }
-  return OFFICIAL_WINDOWS_UPDATE_ARCHITECTURES[architecture] !== undefined;
+export function isChannelVersion(version: string): boolean {
+  return valid(version) === version && /^\d+\.\d+\.\d+-(?:[\w.-]+\.)?may\.[1-9]\d*$/u.test(version);
 }
 
-export function isChannelVersion(customBuild: boolean, version: string): boolean {
-  return !customBuild || /(?:\.may\.[0-9]+|-may\.[0-9]+)$/u.test(version);
+function installerName(version: string): string {
+  return "May-Route-" + version + "-windows-x64.exe";
+}
+
+export function isTrustedDownloadURL(version: string, value: string): boolean {
+  return isChannelVersion(version) &&
+    value === "https://github.com/" + DESKTOP_REPOSITORY + "/releases/download/v" +
+      version + "/" + installerName(version);
 }
 
 export function selectWindowsAsset(
-  customBuild: boolean,
   architecture: NodeJS.Architecture,
   version: string,
   assets: UpdateAsset[],
 ): UpdateAsset | null {
-  if (customBuild) {
-    if (architecture !== "x64") {
-      return null;
-    }
-    const expectedName = `May-Route-${version}-windows-x64.exe`;
-    return assets.find((asset) => asset.name === expectedName) ?? null;
-  }
-
-  const architectureTokens = OFFICIAL_WINDOWS_UPDATE_ARCHITECTURES[architecture];
-  if (architectureTokens === undefined) {
-    return null;
-  }
-  const executables = assets.filter(
-    (asset) => asset.name.startsWith("SFW-") && asset.name.endsWith(".exe"),
-  );
-  for (const token of architectureTokens) {
-    const match = executables.find((asset) =>
-      asset.name.endsWith(`-${token}.exe`),
-    );
-    if (match !== undefined) {
-      return match;
-    }
-  }
-  return null;
-}
-
-export function isTrustedDownloadURL(customBuild: boolean, value: string): boolean {
-  if (!customBuild) {
-    return true;
-  }
-  try {
-    const url = new URL(value);
-    return (
-      url.protocol === "https:" &&
-      url.hostname === "github.com" &&
-      url.pathname.startsWith(CUSTOM_DOWNLOAD_PATH_PREFIX)
-    );
-  } catch {
-    return false;
-  }
+  if (architecture !== "x64" || !isChannelVersion(version)) return null;
+  const expected = installerName(version);
+  return assets.find((asset) => asset.name === expected &&
+    isTrustedDownloadURL(version, asset.browser_download_url)) ?? null;
 }

@@ -27,14 +27,14 @@ function sanitizeDiagnostic(value: string): string {
 
 async function main(): Promise<void> {
   const configPath = process.argv.slice(2).find((argument) => argument !== "--");
-  const corePath = process.env.SING_BOX_CHECK_BINARY;
+  const corePath = process.env.MAY_ROUTE_CHECK_BINARY;
   if (!configPath || !corePath) {
-    throw new Error("usage: set SING_BOX_CHECK_BINARY and pass a configuration path");
+    throw new Error("usage: set MAY_ROUTE_CHECK_BINARY and pass a configuration path");
   }
 
   const source = await readFile(configPath, "utf8");
   assertConfigRpcSize(source);
-  const temporaryDirectory = await mkdtemp(join(tmpdir(), "sing-box-runtime-check-"));
+  const temporaryDirectory = await mkdtemp(join(tmpdir(), "may-route-runtime-check-"));
   const results: Array<{ mode: CaptureMode; bytes: number; underGrpcLimit: boolean }> = [];
 
   try {

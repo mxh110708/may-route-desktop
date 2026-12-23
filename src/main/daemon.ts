@@ -20,7 +20,7 @@ if (process.platform === "win32" && app.isPackaged) {
     process.platform === "win32"
       ? "\\\\.\\pipe\\ProtectedPrefix\\Administrators\\may-route"
       : process.platform === "linux"
-        ? "/run/sing-box.socket"
+        ? "/run/may-route.socket"
         : null;
   const socketPath = developmentSwitchValue("daemon-socket") || defaultSocketPath;
   if (!socketPath) {
@@ -28,7 +28,7 @@ if (process.platform === "win32" && app.isPackaged) {
   } else {
     daemonTransport = createGrpcTransport({
       ...rpcMessageLimits,
-      baseUrl: "http://sing-box",
+      baseUrl: "http://may-route",
       interceptors: [localeInterceptor],
       nodeOptions: {
         createConnection: () => net.connect({ path: socketPath }),

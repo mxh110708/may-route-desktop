@@ -78,7 +78,7 @@ $previousHTTPSProxy = $env:HTTPS_PROXY
 $previousNoProxy = $env:NO_PROXY
 $previousCargoHome = $env:CARGO_HOME
 $previousRustupHome = $env:RUSTUP_HOME
-$previousElectronDist = $env:SING_BOX_ELECTRON_DIST
+$previousElectronDist = $env:MAY_ROUTE_ELECTRON_DIST
 $env:npm_config_manage_package_manager_versions = "false"
 if ($CargoHome -or $RustupHome) {
     if (-not $CargoHome -or -not $RustupHome) {
@@ -100,10 +100,10 @@ if ($Proxy) {
     $env:NO_PROXY = "127.0.0.1,localhost"
 }
 if ($ElectronDist) {
-    $env:SING_BOX_ELECTRON_DIST = (Resolve-Path -LiteralPath $ElectronDist).Path
+    $env:MAY_ROUTE_ELECTRON_DIST = (Resolve-Path -LiteralPath $ElectronDist).Path
 }
-$env:SING_BOX_CUSTOM_CERTIFICATE_FILE = $CertificateFile
-$env:SING_BOX_CUSTOM_CERTIFICATE_PASSWORD_FILE = $CertificatePasswordFile
+$env:MAY_ROUTE_CERTIFICATE_FILE = $CertificateFile
+$env:MAY_ROUTE_CERTIFICATE_PASSWORD_FILE = $CertificatePasswordFile
 
 function Invoke-Pnpm {
     param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Arguments)
@@ -149,16 +149,16 @@ try {
     Invoke-Pnpm -Arguments @("-C", "dashboard", "test", "--", "--run")
     Invoke-Pnpm -Arguments @("-C", "dashboard", "lint")
     Invoke-Pnpm -Arguments @("-C", "dashboard", "lint:css")
-    Invoke-Pnpm package:custom:win
+    Invoke-Pnpm package:win
 } finally {
     Pop-Location
-    Remove-Item Env:SING_BOX_CUSTOM_CERTIFICATE_FILE -ErrorAction SilentlyContinue
-    Remove-Item Env:SING_BOX_CUSTOM_CERTIFICATE_PASSWORD_FILE -ErrorAction SilentlyContinue
+    Remove-Item Env:MAY_ROUTE_CERTIFICATE_FILE -ErrorAction SilentlyContinue
+    Remove-Item Env:MAY_ROUTE_CERTIFICATE_PASSWORD_FILE -ErrorAction SilentlyContinue
     $env:npm_config_manage_package_manager_versions = $previousPackageManagerSwitch
     $env:HTTP_PROXY = $previousHTTPProxy
     $env:HTTPS_PROXY = $previousHTTPSProxy
     $env:NO_PROXY = $previousNoProxy
     $env:CARGO_HOME = $previousCargoHome
     $env:RUSTUP_HOME = $previousRustupHome
-    $env:SING_BOX_ELECTRON_DIST = $previousElectronDist
+    $env:MAY_ROUTE_ELECTRON_DIST = $previousElectronDist
 }

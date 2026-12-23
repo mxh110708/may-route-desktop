@@ -89,7 +89,7 @@ function createMtree(directory, entries, temporaryDirectory) {
 
 function normalizePacmanPackage(packagePath, sourceDateEpoch) {
   const temporaryDirectory = fs.mkdtempSync(
-    path.join(os.tmpdir(), "sfw-pacman-"),
+    path.join(os.tmpdir(), "may-route-pacman-"),
   );
   const stagingDirectory = path.join(temporaryDirectory, "package");
   const outputPath = path.join(temporaryDirectory, "package.pkg.tar.zst");

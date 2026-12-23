@@ -10,8 +10,8 @@ import { spawnSync } from "node:child_process";
 
 const windowsAccessControlScript = String.raw`
 $ErrorActionPreference = "Stop"
-$path = $env:sing_box_user_data_path
-$secureExistingData = $env:sing_box_secure_existing_data -eq "1"
+$path = $env:may_route_user_data_path
+$secureExistingData = $env:may_route_secure_existing_data -eq "1"
 $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
 $principals = @(
   $user,
@@ -48,14 +48,14 @@ function Set-BoxAccessControl([string] $targetPath, [bool] $directory) {
 
 $root = Get-Item -LiteralPath $path -Force
 if (($root.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-  throw "The sing-box user data directory is a reparse point"
+  throw "The May Route user data directory is a reparse point"
 }
 
 if ($secureExistingData) {
   $items = @(Get-ChildItem -LiteralPath $path -Force -Recurse)
   foreach ($item in $items) {
     if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-      throw "The sing-box user data directory contains a reparse point"
+      throw "The May Route user data directory contains a reparse point"
     }
   }
   foreach ($item in ($items | Sort-Object { $_.FullName.Length } -Descending)) {
@@ -81,7 +81,7 @@ function secureLinuxApplicationUserData(userDataPath: string): void {
     (rootInfo.mode & 0o077) !== 0
   ) {
     throw new Error(
-      "the sing-box user data path is not a private directory owned by the current user",
+      "the May Route user data path is not a private directory owned by the current user",
     );
   }
 }
@@ -117,8 +117,8 @@ export function secureApplicationUserData(userDataPath: string): void {
       encoding: "utf-8",
       env: {
         ...process.env,
-        sing_box_user_data_path: userDataPath,
-        sing_box_secure_existing_data: existsSync(markerPath) ? "0" : "1",
+        may_route_user_data_path: userDataPath,
+        may_route_secure_existing_data: existsSync(markerPath) ? "0" : "1",
       },
     },
   );
@@ -128,7 +128,7 @@ export function secureApplicationUserData(userDataPath: string): void {
   if (result.status !== 0) {
     throw new Error(
       result.stderr.trim() ||
-        "failed to secure the sing-box user data directory",
+        "failed to secure the May Route user data directory",
     );
   }
   writeFileSync(markerPath, "");

@@ -1,3 +1,4 @@
+import { APPLICATION_ID, APPLICATION_LABEL } from "./product";
 import { app, BrowserWindow, crashReporter, dialog, ipcMain, screen, session, shell } from "electron";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -64,7 +65,6 @@ import {
 
 let handlingFatalError = false;
 
-const APPLICATION_LABEL = __CUSTOM_BUILD__ ? "May Route" : "sing-box";
 
 function fatalErrorMessage(error: unknown, capture: RuntimeCrashCaptureResult): string {
   const errorObject = error instanceof Error ? error : new Error(String(error));
@@ -140,7 +140,7 @@ function createWindow(): BrowserWindow {
       MAIN_WINDOW_MINIMUM_HEIGHT,
       restoredBounds?.height ?? MAIN_WINDOW_MINIMUM_HEIGHT,
     ),
-    title: __CUSTOM_BUILD__ ? "May Route" : "sing-box",
+    title: APPLICATION_LABEL,
     show: false,
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "hidden",
     trafficLightPosition: process.platform === "darwin" ? { x: 18, y: 19 } : undefined,
@@ -442,11 +442,8 @@ const singleInstanceLock = app.requestSingleInstanceLock();
 if (!singleInstanceLock) {
   app.quit();
 } else {
-  if (!__CUSTOM_BUILD__) {
-    app.setAsDefaultProtocolClient("sing-box");
-  }
   if (process.platform === "win32") {
-    app.setAppUserModelId(__CUSTOM_BUILD__ ? "io.may.route" : "io.nekohasekai.sfw");
+    app.setAppUserModelId(APPLICATION_ID);
   }
 
   app.on("second-instance", (_event, argv, workingDirectory) => {

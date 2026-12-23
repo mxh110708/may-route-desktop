@@ -68,7 +68,6 @@ export default defineConfig({
     plugins: [checkMainLoading()],
     define: {
       __APP_VERSION__: JSON.stringify(readApplicationVersion()),
-      __CUSTOM_BUILD__: "true",
     },
     resolve: {
       alias: {

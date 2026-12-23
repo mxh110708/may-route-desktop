@@ -28,8 +28,6 @@ const signingConfigurationPath = path.join(
 const developmentPackage = process.argv[2] === "dev";
 const packageModeArgumentIndex = developmentPackage ? 3 : 2;
 const packageMode = process.argv[packageModeArgumentIndex] ?? "win";
-const customWindowsPackage =
-  packageMode === "custom-win" || packageMode === "custom-win-architecture";
 const packageArguments = process.argv
   .slice(packageModeArgumentIndex + 1)
   .filter((argument) => argument !== "--");
@@ -239,9 +237,9 @@ function stageWindowsCronetLibrary(
 
 function readWindowsSigningConfiguration(): WindowsSigningConfiguration {
   const environmentCertificateFile =
-    process.env.SING_BOX_CUSTOM_CERTIFICATE_FILE;
+    process.env.MAY_ROUTE_CERTIFICATE_FILE;
   const environmentPasswordFile =
-    process.env.SING_BOX_CUSTOM_CERTIFICATE_PASSWORD_FILE;
+    process.env.MAY_ROUTE_CERTIFICATE_PASSWORD_FILE;
   if (environmentCertificateFile || environmentPasswordFile) {
     if (!environmentCertificateFile || !environmentPasswordFile) {
       throw new Error(
@@ -292,53 +290,24 @@ function readWindowsSigningConfiguration(): WindowsSigningConfiguration {
   return { ...configuration, certificateFile };
 }
 
-async function runWindowsElectronBuilder(
-  architecture: Arch,
-  artifactArchitecture: string,
-  signingConfiguration: WindowsSigningConfiguration,
-): Promise<void> {
-  const artifactName = customWindowsPackage
-    ? `May-Route-\${version}-windows-${artifactArchitecture}${developmentPackage ? "-dev" : ""}.\${ext}`
-    : `SFW-\${version}-${artifactArchitecture}${developmentPackage ? "-dev" : ""}.\${ext}`;
-  const unpackedDirectory = {
-    x64: "win-unpacked",
-    x86: "win-ia32-unpacked",
-    arm64: "win-arm64-unpacked",
-  }[artifactArchitecture];
-  if (unpackedDirectory === undefined) {
-    throw new Error(
-      `unsupported Windows artifact architecture: ${artifactArchitecture}`,
-    );
-  }
-  const outputDirectory = customWindowsPackage
-    ? "release-custom-installer"
-    : "release";
-  fs.rmSync(path.join(repositoryRoot, outputDirectory, unpackedDirectory), {
-    recursive: true,
-    force: true,
+async function runWindowsElectronBuilder(signingConfiguration: WindowsSigningConfiguration) {
+  const artifactName = "May-Route-${version}-windows-x64" + (developmentPackage ? "-dev" : "") + ".${ext}";
+  fs.rmSync(path.join(repositoryRoot, "release-custom-installer", "win-unpacked"), {
+    recursive: true, force: true,
   });
   const previousBuildCacheSetting =
     process.env.ELECTRON_BUILDER_DISABLE_BUILD_CACHE;
-  const previousArchiveFilter = process.env.ELECTRON_BUILDER_7Z_FILTER;
   process.env.ELECTRON_BUILDER_DISABLE_BUILD_CACHE = "true";
-  if (architecture === Arch.arm64) {
-    process.env.ELECTRON_BUILDER_7Z_FILTER = "BCJ2";
-  }
   try {
     await buildElectronApplication({
       projectDir: repositoryRoot,
-      targets: Platform.WINDOWS.createTarget("nsis", architecture),
+      targets: Platform.WINDOWS.createTarget("nsis", Arch.x64),
       publish: "never",
       config: {
         compression: developmentPackage ? "store" : undefined,
-        extends: path.join(
-          repositoryRoot,
-          customWindowsPackage
-            ? "electron-builder.custom.yml"
-            : "electron-builder.yml",
-        ),
+        extends: path.join(repositoryRoot, "electron-builder.yml"),
         extraMetadata: { version: readApplicationVersion() },
-        electronDist: process.env.SING_BOX_ELECTRON_DIST || undefined,
+        electronDist: process.env.MAY_ROUTE_ELECTRON_DIST || undefined,
         npmRebuild: false,
         win: {
           artifactName,
@@ -357,213 +326,27 @@ async function runWindowsElectronBuilder(
       process.env.ELECTRON_BUILDER_DISABLE_BUILD_CACHE =
         previousBuildCacheSetting;
     }
-    if (previousArchiveFilter === undefined) {
-      delete process.env.ELECTRON_BUILDER_7Z_FILTER;
-    } else {
-      process.env.ELECTRON_BUILDER_7Z_FILTER = previousArchiveFilter;
-    }
   }
-}
-
-const windowsArchitectures = [
-  {
-    goArchitecture: "amd64",
-    builderArchitecture: Arch.x64,
-    builderArchitectureName: "x64",
-    artifactArchitecture: "x64",
-    portableExecutableMachine: 0x8664,
-    includesCronet: true,
-    winDivertDriver: "WinDivert64.sys",
-    includesUSBIPDrivers: true,
-  },
-  {
-    goArchitecture: "386",
-    builderArchitecture: Arch.ia32,
-    builderArchitectureName: "ia32",
-    artifactArchitecture: "x86",
-    portableExecutableMachine: 0x014c,
-    includesCronet: false,
-    winDivertDriver: "WinDivert32.sys",
-    includesUSBIPDrivers: false,
-  },
-  {
-    goArchitecture: "arm64",
-    builderArchitecture: Arch.arm64,
-    builderArchitectureName: "arm64",
-    artifactArchitecture: "arm64",
-    portableExecutableMachine: 0xaa64,
-    includesCronet: true,
-    winDivertDriver: null,
-    includesUSBIPDrivers: true,
-  },
-] as const;
-
-async function packageWindowsArchitecture(artifactArchitecture: string) {
-  const architecture = windowsArchitectures.find(
-    (candidate) => candidate.artifactArchitecture === artifactArchitecture,
-  );
-  if (architecture === undefined) {
-    throw new Error(`unknown Windows architecture: ${artifactArchitecture}`);
-  }
-  const stagedPaths = ["sing-box-daemon.exe", "windows_share.node"];
-  if (architecture.includesCronet) {
-    stagedPaths.push("libcronet.dll");
-  }
-  if (architecture.winDivertDriver !== null) {
-    stagedPaths.push(architecture.winDivertDriver);
-  }
-  if (architecture.includesUSBIPDrivers) {
-    stagedPaths.push(
-      "VBoxUSB.sys",
-      "VBoxUSBMon.sys",
-      "usbip2_ude.sys",
-      "usbip2_filter.sys",
-    );
-  }
-  for (const stagedPath of stagedPaths) {
-    verifyPortableExecutableArchitecture(
-      path.join(
-        repositoryRoot,
-        "bin",
-        "windows",
-        architecture.builderArchitectureName,
-        stagedPath,
-      ),
-      architecture.portableExecutableMachine,
-    );
-  }
-  const signingConfiguration = readWindowsSigningConfiguration();
-  const startedAt = Date.now();
-  console.info(`[package:${artifactArchitecture}] electron-builder started`);
-  await runWindowsElectronBuilder(
-    architecture.builderArchitecture,
-    architecture.artifactArchitecture,
-    signingConfiguration,
-  );
-  console.info(
-    `[package:${artifactArchitecture}] electron-builder completed in ${Math.round((Date.now() - startedAt) / 1000)}s`,
-  );
 }
 
 async function packageWindows() {
-  const requestedArchitectures = new Set(packageArguments);
-  const supportedArchitectures = new Set<string>(
-    windowsArchitectures.map(
-      (architecture) => architecture.artifactArchitecture,
-    ),
-  );
-  for (const architecture of requestedArchitectures) {
-    if (!supportedArchitectures.has(architecture)) {
-      throw new Error(`unknown Windows architecture: ${architecture}`);
-    }
+  if (packageArguments.length > 0 && (packageArguments.length !== 1 || packageArguments[0] !== "x64")) {
+    throw new Error("May Route Windows packages support only x64");
   }
-  const selectedArchitectures = windowsArchitectures.filter(
-    (architecture) =>
-      requestedArchitectures.size === 0 ||
-      requestedArchitectures.has(architecture.artifactArchitecture),
-  );
-  if (
-    customWindowsPackage &&
-    (selectedArchitectures.length !== 1 || selectedArchitectures[0].artifactArchitecture !== "x64")
-  ) {
-    throw new Error("custom Windows packages currently support only x64");
-  }
-  if (customWindowsPackage) {
-    runPnpm(["icons"]);
-  }
+  const signingConfiguration = readWindowsSigningConfiguration();
+  const directory = path.join(repositoryRoot, "bin", "windows", "x64");
+  runPnpm(["icons"]);
   runChecked("electron-vite", ["build"]);
-  console.info(
-    `[package] building Windows daemons concurrently: ${selectedArchitectures.map((architecture) => architecture.artifactArchitecture).join(", ")}`,
-  );
-  await Promise.all(
-    selectedArchitectures.map(async (architecture) => {
-      const outputPath = path.join(
-        repositoryRoot,
-        "bin",
-        "windows",
-        architecture.builderArchitectureName,
-        "sing-box-daemon.exe",
-      );
-      await buildBoxdd("windows", architecture.goArchitecture, outputPath);
-      verifyPortableExecutableArchitecture(
-        outputPath,
-        architecture.portableExecutableMachine,
-      );
-      const cronetLibraryPath = path.join(
-        repositoryRoot,
-        "bin",
-        "windows",
-        architecture.builderArchitectureName,
-        "libcronet.dll",
-      );
-      if (architecture.includesCronet) {
-        stageWindowsCronetLibrary(
-          architecture.goArchitecture,
-          architecture.builderArchitectureName,
-        );
-        verifyPortableExecutableArchitecture(
-          cronetLibraryPath,
-          architecture.portableExecutableMachine,
-        );
-      } else {
-        fs.rmSync(cronetLibraryPath, { force: true });
-      }
-    }),
-  );
-  console.info(
-    `[package] building Windows sharing modules: ${selectedArchitectures.map((architecture) => architecture.artifactArchitecture).join(", ")}`,
-  );
-  for (const architecture of selectedArchitectures) {
-    await buildWindowsShareModule(
-      architecture.builderArchitectureName,
-      path.join(
-        repositoryRoot,
-        "bin",
-        "windows",
-        architecture.builderArchitectureName,
-        "windows_share.node",
-      ),
-    );
+  await buildBoxdd("windows", "amd64", path.join(directory, "may-route-daemon.exe"));
+  stageWindowsCronetLibrary("amd64", "x64");
+  await buildWindowsShareModule("x64", path.join(directory, "windows_share.node"));
+  for (const file of [
+    "may-route-daemon.exe", "windows_share.node", "libcronet.dll", "WinDivert64.sys",
+    "VBoxUSB.sys", "VBoxUSBMon.sys", "usbip2_ude.sys", "usbip2_filter.sys",
+  ]) {
+    verifyPortableExecutableArchitecture(path.join(directory, file), 0x8664);
   }
-  for (const architecture of selectedArchitectures) {
-    verifyPortableExecutableArchitecture(
-      path.join(
-        repositoryRoot,
-        "bin",
-        "windows",
-        architecture.builderArchitectureName,
-        "windows_share.node",
-      ),
-      architecture.portableExecutableMachine,
-    );
-  }
-  const buildEnvironment = {
-    ...process.env,
-    ELECTRON_BUILDER_DISABLE_BUILD_CACHE: "true",
-  };
-  console.info(
-    `[package] running electron-builder concurrently: ${selectedArchitectures.map((architecture) => architecture.artifactArchitecture).join(", ")}`,
-  );
-  const results = await Promise.allSettled(
-    selectedArchitectures.map((architecture) =>
-      runCheckedConcurrent(
-        "tsx",
-        [
-          "scripts/package.ts",
-          ...(developmentPackage ? ["dev"] : []),
-          customWindowsPackage ? "custom-win-architecture" : "win-architecture",
-          architecture.artifactArchitecture,
-        ],
-        buildEnvironment,
-      ),
-    ),
-  );
-  const failure = results.find(
-    (result): result is PromiseRejectedResult => result.status === "rejected",
-  );
-  if (failure !== undefined) {
-    throw failure.reason;
-  }
+  await runWindowsElectronBuilder(signingConfiguration);
 }
 
 const linuxArchitectures = [
@@ -611,7 +394,7 @@ async function packageLinux() {
     await buildBoxdd(
       "linux",
       architecture.goArchitecture,
-      path.join(repositoryRoot, "bin", "sing-box-daemon"),
+      path.join(repositoryRoot, "bin", "may-route-daemon"),
     );
     const argumentsList = [
       "--linux",
@@ -623,8 +406,8 @@ async function packageLinux() {
       ...(developmentPackage
         ? [
             "--config.compression=store",
-            "--config.linux.artifactName=SFL-${version}-${arch}-dev.${ext}",
-            "--config.pacman.artifactName=SFL-${version}-${arch}-dev.pkg.tar.zst",
+            "--config.linux.artifactName=May-Route-linux-${version}-${arch}-dev.${ext}",
+            "--config.pacman.artifactName=May-Route-linux-${version}-${arch}-dev.pkg.tar.zst",
           ]
         : []),
       "--publish",
@@ -639,17 +422,10 @@ async function main(): Promise<void> {
   // Every packaging path must include a usable, pinned offline bootstrap bundle.
   validatePublicRuleBundle(fs.readFileSync(path.join(repositoryRoot, "resources", PUBLIC_RULE_BUNDLE_FILE)));
   verifyGoVersion();
-  if (packageMode !== "win-architecture") {
-    ensureGenerated();
-  }
+  ensureGenerated();
   switch (packageMode) {
     case "win":
-    case "custom-win":
       await packageWindows();
-      break;
-    case "win-architecture":
-    case "custom-win-architecture":
-      await packageWindowsArchitecture(packageArguments[0] ?? "");
       break;
     case "linux":
       await packageLinux();

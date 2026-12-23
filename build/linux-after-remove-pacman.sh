@@ -18,6 +18,6 @@ fi
 
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload || true
-    systemctl reset-failed sing-box-daemon.service || true
+    systemctl reset-failed may-route-daemon.service || true
 fi
-rm -f /run/sing-box.socket
+rm -f /run/may-route.socket

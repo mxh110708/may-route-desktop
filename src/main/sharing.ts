@@ -90,7 +90,7 @@ export async function shareFilePath(window: BrowserWindow, path: string, title: 
 
 export async function shareFile(window: BrowserWindow, fileName: string, data: Uint8Array) {
   const name = safeFileName(fileName);
-  const directory = await mkdtemp(join(tmpdir(), "sing-box-share-"));
+  const directory = await mkdtemp(join(tmpdir(), "may-route-share-"));
   const path = join(directory, name);
   try {
     await writeFile(path, Buffer.from(data), { mode: 0o600 });

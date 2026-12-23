@@ -176,14 +176,14 @@ async function main(): Promise<number> {
       "run",
       "./cmd/internal/build_boxdd",
       "-debug",
-      `-output=${path.join(repositoryRoot, "bin", "sing-box-daemon")}`,
+      `-output=${path.join(repositoryRoot, "bin", "may-route-daemon")}`,
     ],
     singBoxDirectory,
   );
-  const workingDirectory = fs.mkdtempSync("/tmp/sing-box-desktop-development-");
+  const workingDirectory = fs.mkdtempSync("/tmp/may-route-development-");
   const socketPath = path.join(workingDirectory, "daemon.sock");
   daemonProcess = spawn(
-    path.join(repositoryRoot, "bin", "sing-box-daemon"),
+    path.join(repositoryRoot, "bin", "may-route-daemon"),
     ["run", "--working-directory", workingDirectory, "--socket", socketPath],
     { stdio: "inherit" },
   );

@@ -14,8 +14,8 @@ const installationRegistryPath = String.raw`SOFTWARE\May\Route`;
 const installationLayoutScript = String.raw`
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
-$registryPath = $env:sing_box_installation_registry_path
-$applicationDataDirectory = $env:sing_box_default_application_data_directory
+$registryPath = $env:may_route_installation_registry_path
+$applicationDataDirectory = $env:may_route_default_application_data_directory
 $commonApplicationData = [Environment]::GetFolderPath(
   [Environment+SpecialFolder]::CommonApplicationData
 )
@@ -72,7 +72,7 @@ $result = @{
   daemonDataDirectory = $daemonDataDirectory
 } | ConvertTo-Json -Compress
 [System.IO.File]::WriteAllText(
-  $env:sing_box_installation_layout_output,
+  $env:may_route_installation_layout_output,
   $result,
   [System.Text.UTF8Encoding]::new($false)
 )
@@ -108,9 +108,9 @@ export function readWindowsInstallationLayout(
         encoding: "utf-8",
         env: {
           ...process.env,
-          sing_box_default_application_data_directory: defaultApplicationDataDirectory,
-          sing_box_installation_registry_path: installationRegistryPath,
-          sing_box_installation_layout_output: outputPath,
+          may_route_default_application_data_directory: defaultApplicationDataDirectory,
+          may_route_installation_registry_path: installationRegistryPath,
+          may_route_installation_layout_output: outputPath,
         },
       },
     );
