@@ -201,9 +201,11 @@ test("installer resource, runtime path and packaging preflight include the pinne
   assert.throws(() => validatePublicRuleBundle(Buffer.from("untrusted")), /校验失败/u);
   const builder = await readFile(new URL("../../electron-builder.yml", import.meta.url), "utf8");
   assert.match(builder, /extraResources:[\s\S]*?from: resources\/public-rules-v1\.json\s+to: public-rules-v1\.json/u);
-  assert.match(await readFile(new URL("../../electron-builder.custom.yml", import.meta.url), "utf8"), /extends: electron-builder\.yml/u);
+  assert.match(builder, /^productName: May Route$/mu);
+  const packaging = await readFile(new URL("../../scripts/package.ts", import.meta.url), "utf8");
+  assert.match(packaging, /extends: path\.join\(repositoryRoot, "electron-builder\.yml"\)/u);
   assert.match(await readFile(new URL("./profiles.ts", import.meta.url), "utf8"), /resourcePath\(PUBLIC_RULE_BUNDLE_FILE\)/u);
-  assert.match(await readFile(new URL("../../scripts/package.ts", import.meta.url), "utf8"), /validatePublicRuleBundle\(fs\.readFileSync/u);
+  assert.match(packaging, /validatePublicRuleBundle\(fs\.readFileSync/u);
 });
 
 test("afterPack rejects missing or altered bootstrap resources before signing", async () => {
