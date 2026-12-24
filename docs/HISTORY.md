@@ -2,14 +2,16 @@
 
 这些文件保留各轮实现、版本和验收证据。日期、候选状态、已知缺口、旧品牌及旧菜单按当时事实解释，不作为当前安装步骤。历史报告里的「本轮不发布」「尚未迁移」不代表今天仍未发行；也不能把后来的修复倒写成早期测试已通过。
 
-当前教程从[文档目录](README.md)进入。未注明当前维护状态的专题按历史／技术参考阅读；原始 M5 样本与异常说明不因文档重构改变。
+当前教程从[文档目录](README.md)进入。未注明当前维护状态的专题按历史／技术参考阅读。
 
 | 记录 | 原文件 |
 | --- | --- |
 | [May Route 1.14.8-may.2](RELEASE-1.14.8-may.2.zh-CN.md) | 产品身份与更新通道整理 |
 | [May Route 1.14.8-may.1](RELEASE-1.14.8-may.1.zh-CN.md) | 同步稳定版 1.14.8 |
+| [May Route 1.14.4-may.4](RELEASE-1.14.4-may.4.zh-CN.md) | 自动故障切换总开关即时保存 |
 | [May Route 1.14.4-may.3](RELEASE-1.14.4-may.3.zh-CN.md) | `RELEASE-1.14.4-may.3.zh-CN.md` |
 | [May Route 1.14.4-may.2](RELEASE-1.14.4-may.2.zh-CN.md) | `RELEASE-1.14.4-may.2.zh-CN.md` |
+| [sing-box 1.14.8 稳定版同步](UPSTREAM-SING-BOX-1.14.8-2026-12-10.zh-CN.md) | 核心来源与回归范围 |
 | [sing-box 1.14.4 稳定版同步](UPSTREAM-SING-BOX-1.14.4-2026-11-25.zh-CN.md) | `UPSTREAM-SING-BOX-1.14.4-2026-11-25.zh-CN.md` |
 | [May Route 1.14.4-may.1](RELEASE-1.14.4-may.1.zh-CN.md) | `RELEASE-1.14.4-may.1.zh-CN.md` |
 | [May Route 1.14.2 定制审计与收敛（2026-09-26）](AUDIT-1.14.2.zh-CN.md) | `AUDIT-1.14.2.zh-CN.md` |

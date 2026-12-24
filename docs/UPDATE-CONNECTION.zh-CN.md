@@ -10,6 +10,6 @@
 
 更新连接使用独立的内存网络会话，不设置系统代理、不修改核心配置，不与订阅、规则集下载或日常代理请求共用连接设置。留空的“直连”仅表示不主动使用应用层代理；操作系统级 TUN 或外部网络路由仍可能接管流量。
 
-更新源仍限定为既有正式发布通道，安装包仍经过原有文件大小、版本和签名检查。代理地址是连接方式，不是 GitHub 镜像或更新源地址。不会因代理报错而跳过校验。
+更新器从 [May Route Desktop](https://github.com/mxh110708/may-route-desktop/releases) 获取发行信息。版本标签、架构、文件名、大小和签名身份都要匹配。当前界面没有上游通道选择、GitHub Token 输入或签名失败后强制提权安装入口。代理地址是连接方式，不是 GitHub 镜像或更新源地址。不会因代理报错而跳过校验。
 
 开发验证：`pnpm test:update-source` 覆盖地址校验、直连/代理配置、失败处理和连接串行生命周期；`pnpm test:update-connection:electron` 使用真实 Electron 网络栈与临时本地 HTTP、HTTPS、SOCKS5 代理，验证版本查询、重定向、流式下载、代理失败及恢复直连。后者需要 Electron 运行文件、OpenSSL；Linux 还需图形显示环境，可使用 `xvfb-run -a pnpm test:update-connection:electron`。测试证书仅在测试会话中临时信任，测试不启动 Route 核心，也不修改系统代理。

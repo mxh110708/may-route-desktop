@@ -4,9 +4,9 @@ A Windows sing-box client with Rule/Global/Direct routing, System Proxy/TUN capt
 
 [简体中文](README.md) · [Releases](https://github.com/mxh110708/may-route-desktop/releases/latest) · [User guide](docs/USER-GUIDE.en.md) · [Documentation](docs/README.md)
 
-The maintained desktop/installer acceptance target is **Windows x64**; the documentation baseline is **1.14.4-may.3**. Upstream Linux scripts and cross-platform core code do not establish equivalent May desktop support on other platforms.
+**Windows x64** · [1.14.8-may.2 release notes](docs/RELEASE-1.14.8-may.2.zh-CN.md) · [sing-box 1.14.8 integration](docs/UPSTREAM-SING-BOX-1.14.8-2026-12-10.zh-CN.md)
 
-The current source integrates sing-box **1.14.4** as **1.14.4-may.1**. May revisions restart at 1 for each new upstream base. See the [release notes](docs/RELEASE-1.14.4-may.1.zh-CN.md) and [upstream synchronization record](docs/UPSTREAM-SING-BOX-1.14.4-2026-11-25.zh-CN.md) for provenance, compatibility changes and validation.
+Use the full Windows installer. It installs `may-route-daemon.exe` and keeps the service name and desktop data. Standalone browser users must configure their Dashboard connection again. Linux packaging scripts have separate verification requirements.
 
 This is an independently maintained derivative of [sing-box-for-desktop](https://github.com/SagerNet/sing-box-for-desktop), not an official SagerNet package. This repository owns the desktop application, installer, update channel, Windows capture and failover. [Dashboard](https://github.com/mxh110708/may-route-dashboard) is embedded UI; [Core](https://github.com/mxh110708/may-route-core) is the paired service core. End users install the desktop release, not three separate repositories.
 
@@ -22,6 +22,8 @@ This is an independently maintained derivative of [sing-box-for-desktop](https:/
 
 ## Use
 
+[May VPS Manager](https://github.com/mxh110708/may-vps-manager) can export a profile. Load it in Route and check the selected exit. [May Monitor](https://github.com/mxh110708/may-monitor-server) tracks server metrics independently. Its alerts do not switch Route nodes.
+
 Download and verify the Windows installer, choose installation/data locations and import a trusted sing-box profile. No private nodes or universal service password are bundled. Start the service, select capture and routing modes deliberately, then verify real traffic and the actual connection chain.
 
 Rule/Global/Direct determines request routing. System Proxy/TUN determines traffic capture. Global does not make an uncaptured application use the proxy, and Direct does not turn an off-campus network into a campus-authorized connection.
@@ -36,7 +38,7 @@ Manual selection of a participating node makes it the current preferred node; au
 
 System-proxy health and Windows settings are evaluated separately. While system-proxy capture is on, confirmed endpoint/PAC/auto-detection changes are repaired, with at least ten seconds between retries. Turn Route off before using another proxy client. Unknown readings do not authorize writes. Hidden UI work can pause while proxy service, diagnostics and monitoring continue. Memory depends on state, profile, traffic and active views; historical measurements are not a fixed RAM promise.
 
-Desktop [1.14.4-may.3](docs/RELEASE-1.14.4-may.3.zh-CN.md) displays full node names using a shared card-width baseline. Wider windows add columns and narrower windows remove columns, without a column-count cap. Cards in the same row share a height, with protocol and latency aligned at the bottom. The paired core remains pinned to 1.14.4-may.1; editor restoration and proxy keeping from may.2 remain included.
+The dashboard displays full node names using a shared card-width baseline. Wider windows add columns and narrower windows remove columns, without a column-count cap. Cards in the same row share a height, with protocol and latency aligned at the bottom. The automatic failover switch saves immediately. Save any edited group order or latency limits separately.
 
 See the [user guide](docs/USER-GUIDE.en.md), [troubleshooting](docs/TROUBLESHOOTING.zh-CN.md), [update connection](docs/UPDATE-CONNECTION.zh-CN.md), [development](docs/DEVELOPMENT.zh-CN.md), [implementation notes](CUSTOM.md) and [history](docs/HISTORY.md).
 

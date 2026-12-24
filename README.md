@@ -4,9 +4,11 @@
 
 [English](README.en.md) · [下载发行版](https://github.com/mxh110708/may-route-desktop/releases/latest) · [使用教程](docs/USER-GUIDE.zh-CN.md) · [排错](docs/TROUBLESHOOTING.zh-CN.md) · [文档目录](docs/README.md)
 
-## 平台与项目
+## 下载与升级
 
-当前维护与安装验收目标为 **Windows x64**，文档基线为 **1.14.8-may.2**。上游跨平台源码、Linux 脚本或核心支持其他系统，不代表 May 桌面已为这些平台完成同等适配和发行。
+**Windows x64** · [1.14.8-may.2 发行说明](docs/RELEASE-1.14.8-may.2.zh-CN.md) · [sing-box 1.14.8 同步记录](docs/UPSTREAM-SING-BOX-1.14.8-2026-12-10.zh-CN.md)
+
+下载 `May-Route-<版本>-windows-x64.exe` 和同次发行的 `SHA256SUMS.txt`。首次安装和升级都使用完整安装器。此版守护进程改为 `may-route-daemon.exe`，保留 Windows 服务名和桌面数据。独立浏览器 Dashboard 用户需重新设置连接。Linux 脚本仅供开发参考。
 
 May Route 是独立维护的 [sing-box-for-desktop](https://github.com/SagerNet/sing-box-for-desktop) 衍生发行，不是 SagerNet 官方安装包。本仓库负责桌面、安装器、更新、Windows 流量接管和故障切换；[Dashboard](https://github.com/mxh110708/may-route-dashboard) 为内嵌界面，[Core](https://github.com/mxh110708/may-route-core) 为配套核心。最终用户只需下载桌面发行包，不必分别安装三个仓库。
 
@@ -31,7 +33,7 @@ May Route 是独立维护的 [sing-box-for-desktop](https://github.com/SagerNet/
 4. 用实际业务验证命中规则、连接链及出口；需要校园授权的数据库先核对 DIRECT 和校园网络条件。
 5. 启用故障切换后查看实际监测入口，按组审阅顺序和延迟上限。桌面保持运行，可留在托盘。
 
-详细安装、日常操作、更新与卸载见[使用手册](docs/USER-GUIDE.zh-CN.md)。Deploy 生成和导出权威配置后，仍需由客户端明确加载；Route 不负责为 VPS 安装协议或为学校建立访问授权。
+详细安装、日常操作、更新与卸载见[使用手册](docs/USER-GUIDE.zh-CN.md)。[May VPS Manager](https://github.com/mxh110708/may-vps-manager) 可以生成客户端配置，导出后需在 Route 加载并核对实际连接。[May Monitor](https://github.com/mxh110708/may-monitor-server) 观察服务器和探测任务，告警不会更改 Route 的出口。
 
 ## 故障切换如何工作
 
@@ -39,7 +41,7 @@ May Route 是独立维护的 [sing-box-for-desktop](https://github.com/SagerNet/
 
 探测使用三个 HTTPS 目标，至少两个成功才可达。响应阶段和包含拨号／TLS 的完整耗时分别保留，**不是 ICMP ping**。区域绝对上限、不变的确认余量和有限异常窗口用于过滤正常波动；未知或混合地区不猜测，可手工设定。所有候选一起慢时保持选择。
 
-各组分别保存顺序和上限，下拉框只用于查看／编辑并记住上次选择。自动切换不改变其他地区；手动选中参与监测的节点会成为当前首选。参数、预设、探测预算、恢复条件和限制见[完整故障切换说明](docs/PRIORITY-FAILOVER.zh-CN.md)。
+总开关立即保存并应用。组内顺序、上限和高级参数需要另行保存。下拉框只用于查看／编辑并记住上次选择。自动切换不改变其他地区；手动选中参与监测的节点会成为当前首选。参数、预设、探测预算、恢复条件和限制见[完整故障切换说明](docs/PRIORITY-FAILOVER.zh-CN.md)。
 
 导入并选用新配置后重新读取入口组和节点，不继续使用旧节点或旧探测入口。替换唯一配置时，只有已删除配置的查看记忆一致、且该组仍存在于新配置，才恢复该查看位置；它不决定业务路由或监测入口。
 
@@ -58,5 +60,3 @@ May Route 是独立维护的 [sing-box-for-desktop](https://github.com/SagerNet/
 - [历史索引](docs/HISTORY.md)：按版本保留的修复、实验与验收边界，不是当前操作顺序。
 
 反馈提供应用版本、模式、代理状态、入口组、准确时间与脱敏日志。配置、订阅地址、节点凭据、私钥、数据库与签名材料不得公开。许可证、上游版权和品牌限制见 [LICENSE](LICENSE)；账号 `mxh110708` 与协议／模块技术身份保持不变。
-
-本版沿用官方 sing-box 1.14.8，配套核心固定 **1.14.8-may.2**，见[发行说明](docs/RELEASE-1.14.8-may.2.zh-CN.md)和[稳定版同步记录](docs/UPSTREAM-SING-BOX-1.14.8-2026-12-10.zh-CN.md)。继续保留故障切换开关即时保存、入口组记忆、系统代理守护及完整节点名称显示。

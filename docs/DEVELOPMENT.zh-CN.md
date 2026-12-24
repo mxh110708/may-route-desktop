@@ -18,7 +18,20 @@ Route 单独固定 Go 工具链。上游模块路径、协议名和图标来源�
 
 ## 开发与验证
 
-从桌面根目录安装固定依赖，再按脚本准备子模块与生成物：
+先在新的开发目录检出目标 Desktop 标签及子模块。下例复现 1.14.8-may.2 的源码布局。使用 PowerShell 7.4 或更高版本，脚本同时校验 Dashboard gitlink 和 Core 提交。
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+git clone --branch v1.14.8-may.2 --recurse-submodules https://github.com/mxh110708/may-route-desktop.git sing-box-for-desktop-custom
+Set-Location sing-box-for-desktop-custom
+$pin = Get-Content ./core-source.json -Raw | ConvertFrom-Json
+git clone --branch $pin.tag https://github.com/mxh110708/may-route-core.git ../sing-box
+if ((git -C ../sing-box rev-parse HEAD) -ne $pin.commit) { throw 'Core commit mismatch' }
+if ((git -C dashboard rev-parse HEAD) -ne (git rev-parse HEAD:dashboard)) { throw 'Dashboard commit mismatch' }
+```
+
+核对工具链后，从桌面根目录安装固定依赖，再准备生成物。
 
 ```bash
 pnpm install --frozen-lockfile
@@ -52,9 +65,9 @@ pnpm build
 
 ## 上游维护
 
-1.14.2-may.27 已发行的 Core 扩展包括 VLESS TLS／Reality XHTTP：四种模式、合法 HTTP/1.1／2／3、独立下载身份、元数据／填充与 XMux。桌面运行配置准备层保留完整出站；`tests/xhttp-runtime.ts` 与 Core `tests/xhttp-lifecycle.py` 联合验证真实 StartedService 的加载、按需探测、确认故障后切换和重载取消。参数、连接池策略及资源边界见同级 Core 的 `docs/MAY-XHTTP.zh-CN.md`。使用匹配核心构建，不从当前已安装版本推断支持。
+当前 Core 扩展包括 VLESS TLS／Reality XHTTP：四种模式、合法 HTTP/1.1／2／3、独立下载身份、元数据／填充与 XMux。桌面运行配置准备层保留完整出站；`tests/xhttp-runtime.ts` 与 Core `tests/xhttp-lifecycle.py` 联合验证真实 StartedService 的加载、按需探测、确认故障后切换和重载取消。参数、连接池策略及资源边界见同级 Core 的 `docs/MAY-XHTTP.zh-CN.md`。使用匹配核心构建，不从当前已安装版本推断支持。
 
-2026-11-25 的 [1.14.4 稳定版同步](UPSTREAM-SING-BOX-1.14.4-2026-11-25.zh-CN.md)将 Core 合并至官方固定标签，保留 May 扩展和 Dashboard gitlink，使用普通合并保存来源历史。正式构建核对 Core 来源锁、Dashboard gitlink 和三个干净工作树，再执行签名与打包。源码推送、发行和本机安装分别核对。
+[1.14.8 稳定版同步](UPSTREAM-SING-BOX-1.14.8-2026-12-10.zh-CN.md)记录上游选择与验证范围。评估上游变动时，同时检查 Manager 的模板、固定校验核心与协议兼容范围，各项目独立选择更新版本。正式构建核对 Core 来源锁、Dashboard gitlink 和三个干净工作树，再执行签名与打包。源码推送、发行和本机安装分别核对。
 
 按需选择官方提交审查和适配。`scripts/sync-upstream.ps1` 会 fetch、rebase 并更新子模块指针，必须在干净且有恢复点的工作树中明确执行，遇冲突停止。它不是文档检查命令，也不意味着已授权改写远端历史。
 
